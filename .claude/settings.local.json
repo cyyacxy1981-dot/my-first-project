@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node time-server.js)",
+      "Bash(curl -s http://localhost:8087/api/time)",
+      "Bash(curl -s http://localhost:8087/)",
+      "Bash(kill %1)",
+      "Bash(lsof -ti:8087)",
+      "Bash(xargs -r kill -9)",
+      "Bash(taskkill //PID 332 //F)",
+      "Bash(javac TimeServer.java)",
+      "Bash(taskkill //PID 13428 //F)",
+      "Bash(taskkill //PID 14420 //F)",
+      "Bash(netstat -ano)",
+      "Bash(python3 /tmp/shuffle.py)",
+      "Bash(python /tmp/shuffle.py)",
+      "Bash(python \"d:\\\\HTML\\\\shuffle.py\")"
+    ]
+  }
+}

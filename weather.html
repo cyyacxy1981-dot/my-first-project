@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>气象查询 - 7天预报 & 24小时天气</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, 'Segoe UI', 'Noto Sans CJK SC', sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            color: #fff;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .app-container {
+            max-width: 960px;
+            width: 100%;
+            padding: 20px 0;
+        }
+
+        /* ===== 标题 ===== */
+        .app-title {
+            text-align: center;
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 28px;
+            letter-spacing: 2px;
+            background: linear-gradient(135deg, #f7971e, #ffd200);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .app-title span {
+            font-size: 16px;
+            -webkit-text-fill-color: rgba(255,255,255,0.6);
+        }
+
+        /* ===== 搜索栏 ===== */
+        .search-section {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        .search-input-group {
+            flex: 1;
+            min-width: 200px;
+            display: flex;
+            background: rgba(255,255,255,0.1);
+            border-radius: 50px;
+            border: 1px solid rgba(255,255,255,0.15);
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+            position: relative;
+        }
+
+        .search-input-group:focus-within {
+            border-color: rgba(255, 210, 0, 0.5);
+            box-shadow: 0 0 20px rgba(255, 210, 0, 0.1);
+        }
+
+        .search-input-group .icon {
+            padding: 0 8px 0 16px;
+            display: flex;
+            align-items: center;
+            font-size: 18px;
+            opacity: 0.6;
+        }
+
+        .search-input-group input {
+            flex: 1;
+            padding: 14px 8px 14px 4px;
+            border: none;
+            background: transparent;
+            color: #fff;
+            font-size: 16px;
+            outline: none;
+            font-family: inherit;
+        }
+
+        .search-input-group input::placeholder {
+            color: rgba(255,255,255,0.4);
+        }
+
+        .search-btn {
+            padding: 14px 28px;
+            border: none;
+            background: linear-gradient(135deg, #f7971e, #ffd200);
+            color: #1a1a2e;
+            font-weight: 700;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+            white-space: nowrap;
+            border-radius: 50px;
+            font-family: inherit;
+        }
+
+        .search-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(247, 151, 30, 0.4);
+        }
+
+        .location-btn {
+            padding: 14px 16px;
+            border: 1px solid rgba(255,255,255,0.15);
+            background: rgba(255,255,255,0.08);
+            color: #fff;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 18px;
+            transition: all 0.3s;
+            backdrop-filter: blur(10px);
+        }
+
+        .location-btn:hover {
+            background: rgba(255,255,255,0.15);
+            transform: translateY(-2px);
+        }
+
+        /* ===== 城市提示下拉 ===== */
+        .suggestions {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: rgba(22, 33, 62, 0.98);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            margin-top: 6px;
+            max-height: 240px;
+            overflow-y: auto;
+            z-index: 100;
+            display: none;
+            backdrop-filter: blur(20px);
+        }
+
+        .suggestions.active {
+            display: block;
+        }
+
+        .suggestions::-webkit-scrollbar {
+            width: 4px;
+        }
+        .suggestions::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.2);
+            border-radius: 2px;
+        }
+
+        .suggestion-item {
+            padding: 12px 18px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            transition: background 0.2s;
+        }
+
+        .suggestion-item:last-child {
+            border-bottom: none;
+        }
+
+        .suggestion-item:hover {
+            background: rgba(255, 210, 0, 0.1);
+        }
+
+        .suggestion-item .city-name {
+            font-size: 15px;
+        }
+
+        .suggestion-item .city-country {
+            font-size: 12px;
+            color: rgba(255,255,255,0.4);
+        }
+
+        /* ===== 加载动画 ===== */
+        .loading {
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding: 60px 0;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .loading.active {
+            display: flex;
+        }
+
+        .spinner {
+            width: 44px;
+            height: 44px;
+            border: 4px solid rgba(255,255,255,0.1);
+            border-top-color: #ffd200;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 14px;
+            color: rgba(255,255,255,0.6);
+        }
+
+        /* ===== 错误提示 ===== */
+        .error-msg {
+            display: none;
+            padding: 16px 24px;
+            background: rgba(220, 53, 69, 0.15);
+            border: 1px solid rgba(220, 53, 69, 0.3);
+            border-radius: 16px;
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 14px;
+            backdrop-filter: blur(10px);
+        }
+
+        .error-msg.active {
+            display: block;
+        }
+
+        /* ===== 当前天气 ===== */
+        .weather-display {
+            display: none;
+        }
+
+        .weather-display.active {
+            display: block;
+        }
+
+        .current-weather {
+            background: rgba(255,255,255,0.08);
+            border-radius: 24px;
+            padding: 32px;
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.08);
+            margin-bottom: 20px;
+            transition: all 0.3s;
+        }
+
+        .current-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .city-info h2 {
+            font-size: 26px;
+            font-weight: 700;
+        }
+
+        .city-info .time {
+            font-size: 13px;
+            color: rgba(255,255,255,0.5);
+            margin-top: 4px;
+        }
+
+        .current-main {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            flex-wrap: wrap;
+        }
+
+        .current-temp {
+            font-size: 72px;
+            font-weight: 200;
+            line-height: 1;
+        }
+
+        .current-temp .unit {
+            font-size: 28px;
+            vertical-align: super;
+        }
+
+        .current-condition {
+            text-align: center;
+        }
+
+        .current-condition .weather-icon {
+            font-size: 56px;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .current-condition .condition-text {
+            font-size: 16px;
+            color: rgba(255,255,255,0.8);
+        }
+
+        .current-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 12px;
+            margin-top: 24px;
+            padding-top: 24px;
+            border-top: 1px solid rgba(255,255,255,0.08);
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-item .stat-label {
+            font-size: 12px;
+            color: rgba(255,255,255,0.4);
+            margin-bottom: 4px;
+        }
+
+        .stat-item .stat-value {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .stat-item .stat-value .sub {
+            font-size: 13px;
+            font-weight: 400;
+            opacity: 0.6;
+        }
+
+        /* ===== 视图切换标签 ===== */
+        .view-tabs {
+            display: flex;
+            gap: 0;
+            margin-bottom: 20px;
+            background: rgba(255,255,255,0.06);
+            border-radius: 50px;
+            padding: 4px;
+            width: fit-content;
+            border: 1px solid rgba(255,255,255,0.06);
+        }
+
+        .view-tab {
+            padding: 10px 28px;
+            border: none;
+            background: transparent;
+            color: rgba(255,255,255,0.5);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 50px;
+            transition: all 0.3s;
+            font-family: inherit;
+            white-space: nowrap;
+        }
+
+        .view-tab.active {
+            background: rgba(255, 210, 0, 0.2);
+            color: #ffd200;
+        }
+
+        .view-tab:hover:not(.active) {
+            color: rgba(255,255,255,0.8);
+        }
+
+        /* ===== 预报卡片容器 ===== */
+        .forecast-container {
+            position: relative;
+        }
+
+        .forecast-scroll {
+            display: flex;
+            gap: 12px;
+            overflow-x: auto;
+            padding: 8px 4px 16px;
+            scroll-snap-type: x mandatory;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .forecast-scroll::-webkit-scrollbar {
+            height: 4px;
+        }
+
+        .forecast-scroll::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.05);
+            border-radius: 2px;
+        }
+
+        .forecast-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.2);
+            border-radius: 2px;
+        }
+
+        /* ===== 7天预报卡片 ===== */
+        .daily-card {
+            flex: 0 0 120px;
+            background: rgba(255,255,255,0.06);
+            border-radius: 20px;
+            padding: 20px 14px;
+            text-align: center;
+            scroll-snap-align: start;
+            border: 1px solid rgba(255,255,255,0.06);
+            transition: all 0.3s;
+            backdrop-filter: blur(10px);
+        }
+
+        .daily-card:hover {
+            background: rgba(255,255,255,0.1);
+            transform: translateY(-4px);
+        }
+
+        .daily-card.today {
+            border-color: rgba(255, 210, 0, 0.3);
+            background: rgba(255, 210, 0, 0.08);
+        }
+
+        .daily-card .day-name {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .daily-card .day-date {
+            font-size: 11px;
+            color: rgba(255,255,255,0.4);
+            margin-bottom: 12px;
+        }
+
+        .daily-card .day-icon {
+            font-size: 36px;
+            margin-bottom: 8px;
+        }
+
+        .daily-card .day-temps {
+            font-size: 15px;
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .daily-card .day-high {
+            font-weight: 700;
+        }
+
+        .daily-card .day-low {
+            color: rgba(255,255,255,0.4);
+        }
+
+        .daily-card .day-precip {
+            font-size: 11px;
+            color: rgba(74, 144, 226, 0.8);
+            margin-top: 6px;
+        }
+
+        /* ===== 24小时预报卡片 ===== */
+        .hourly-card {
+            flex: 0 0 90px;
+            background: rgba(255,255,255,0.06);
+            border-radius: 16px;
+            padding: 16px 10px;
+            text-align: center;
+            scroll-snap-align: start;
+            border: 1px solid rgba(255,255,255,0.06);
+            transition: all 0.3s;
+        }
+
+        .hourly-card:hover {
+            background: rgba(255,255,255,0.1);
+        }
+
+        .hourly-card.now {
+            border-color: rgba(255, 210, 0, 0.3);
+            background: rgba(255, 210, 0, 0.08);
+        }
+
+        .hourly-card .hour-time {
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: rgba(255,255,255,0.8);
+        }
+
+        .hourly-card .hour-icon {
+            font-size: 28px;
+            margin-bottom: 6px;
+        }
+
+        .hourly-card .hour-temp {
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        .hourly-card .hour-precip {
+            font-size: 11px;
+            color: rgba(74, 144, 226, 0.8);
+            margin-top: 4px;
+        }
+
+        /* ===== 空状态 ===== */
+        .empty-state {
+            text-align: center;
+            padding: 80px 20px;
+        }
+
+        .empty-state .empty-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+            opacity: 0.6;
+        }
+
+        .empty-state .empty-text {
+            font-size: 16px;
+            color: rgba(255,255,255,0.4);
+            line-height: 1.6;
+        }
+
+        .empty-state .empty-sub {
+            font-size: 13px;
+            color: rgba(255,255,255,0.25);
+            margin-top: 8px;
+        }
+
+        /* ===== 页脚 ===== */
+        .footer {
+            text-align: center;
+            padding: 32px 0 8px;
+            font-size: 12px;
+            color: rgba(255,255,255,0.2);
+        }
+
+        .footer a {
+            color: rgba(255,255,255,0.3);
+            text-decoration: none;
+        }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 640px) {
+            body { padding: 12px; }
+            .app-title { font-size: 22px; }
+            .current-temp { font-size: 52px; }
+            .current-weather { padding: 20px; }
+            .search-btn { padding: 14px 20px; }
+            .daily-card { flex: 0 0 100px; padding: 16px 10px; }
+            .hourly-card { flex: 0 0 76px; padding: 12px 8px; }
+            .hourly-card .hour-temp { font-size: 15px; }
+            .daily-card .day-icon { font-size: 28px; }
+            .current-condition .weather-icon { font-size: 40px; }
+            .current-main { gap: 16px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- 标题 -->
+        <div class="app-title">
+            🌤️ 气象查询 <span>| 7天预报 · 24小时天气</span>
+        </div>
+
+        <!-- 搜索栏 -->
+        <div class="search-section">
+            <div class="search-input-group">
+                <span class="icon">🔍</span>
+                <input type="text" id="cityInput" placeholder="输入城市名，例如：北京、东京、New York" autocomplete="off">
+                <div class="suggestions" id="suggestions"></div>
+            </div>
+            <button class="search-btn" id="searchBtn">查询天气</button>
+            <button class="location-btn" id="locationBtn" title="使用当前位置">📍</button>
+        </div>
+
+        <!-- 错误提示 -->
+        <div class="error-msg" id="errorMsg"></div>
+
+        <!-- 加载中 -->
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <div class="loading-text">正在获取天气数据...</div>
+        </div>
+
+        <!-- 天气显示 -->
+        <div class="weather-display" id="weatherDisplay">
+            <!-- 当前天气 -->
+            <div class="current-weather" id="currentWeather">
+                <div class="current-header">
+                    <div class="city-info">
+                        <h2 id="cityName">--</h2>
+                        <div class="time" id="updateTime">--</div>
+                    </div>
+                </div>
+                <div class="current-main">
+                    <div class="current-temp" id="currentTemp">--<span class="unit">°C</span></div>
+                    <div class="current-condition">
+                        <span class="weather-icon" id="weatherIcon">☀️</span>
+                        <span class="condition-text" id="conditionText">--</span>
+                    </div>
+                </div>
+                <div class="current-stats">
+                    <div class="stat-item">
+                        <div class="stat-label">体感温度</div>
+                        <div class="stat-value" id="feelsLike">--°C</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">湿度</div>
+                        <div class="stat-value" id="humidity">--%</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">风速</div>
+                        <div class="stat-value" id="windSpeed">-- <span class="sub">km/h</span></div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">降水概率</div>
+                        <div class="stat-value" id="precipProb">--%</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 视图切换 -->
+            <div class="view-tabs">
+                <button class="view-tab active" data-view="daily">📅 7天预报</button>
+                <button class="view-tab" data-view="hourly">🕐 24小时趋势</button>
+            </div>
+
+            <!-- 预报内容 -->
+            <div class="forecast-container">
+                <!-- 7天视图 -->
+                <div class="forecast-scroll" id="dailyView"></div>
+                <!-- 24小时视图 -->
+                <div class="forecast-scroll" id="hourlyView" style="display:none;"></div>
+            </div>
+        </div>
+
+        <!-- 空状态（初始显示） -->
+        <div class="empty-state" id="emptyState">
+            <div class="empty-icon">🌤️</div>
+            <div class="empty-text">输入城市名称查询天气<br>支持中英文城市名</div>
+            <div class="empty-sub">数据来源：Open-Meteo · 免费开放接口</div>
+        </div>
+
+        <div class="footer">
+            数据来源 <a href="https://open-meteo.com" target="_blank">Open-Meteo</a> ·
+            <a href="https://geocoding-api.open-meteo.com" target="_blank">地理编码</a>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        //  WMO 天气代码 → 中文描述 & 图标
+        // ============================================================
+        const WMO_CODES = {
+            0:  { text: '晴天',       icon: '☀️', nightIcon: '🌙' },
+            1:  { text: '晴间多云',   icon: '🌤️', nightIcon: '🌤️' },
+            2:  { text: '多云',       icon: '⛅', nightIcon: '⛅' },
+            3:  { text: '阴天',       icon: '☁️', nightIcon: '☁️' },
+            45: { text: '雾',         icon: '🌫️', nightIcon: '🌫️' },
+            48: { text: '大雾',       icon: '🌫️', nightIcon: '🌫️' },
+            51: { text: '小毛毛雨',   icon: '🌦️', nightIcon: '🌦️' },
+            53: { text: '毛毛雨',     icon: '🌦️', nightIcon: '🌦️' },
+            55: { text: '大毛毛雨',   icon: '🌦️', nightIcon: '🌦️' },
+            56: { text: '冻毛毛雨',   icon: '🌧️', nightIcon: '🌧️' },
+            57: { text: '冻毛毛雨',   icon: '🌧️', nightIcon: '🌧️' },
+            61: { text: '小雨',       icon: '🌧️', nightIcon: '🌧️' },
+            63: { text: '中雨',       icon: '🌧️', nightIcon: '🌧️' },
+            65: { text: '大雨',       icon: '🌧️', nightIcon: '🌧️' },
+            66: { text: '冻雨',       icon: '🌧️', nightIcon: '🌧️' },
+            67: { text: '冻雨',       icon: '🌧️', nightIcon: '🌧️' },
+            71: { text: '小雪',       icon: '❄️', nightIcon: '❄️' },
+            73: { text: '中雪',       icon: '❄️', nightIcon: '❄️' },
+            75: { text: '大雪',       icon: '❄️', nightIcon: '❄️' },
+            77: { text: '雪粒',       icon: '❄️', nightIcon: '❄️' },
+            80: { text: '小阵雨',     icon: '🌦️', nightIcon: '🌦️' },
+            81: { text: '中阵雨',     icon: '🌦️', nightIcon: '🌦️' },
+            82: { text: '大阵雨',     icon: '🌦️', nightIcon: '🌦️' },
+            85: { text: '小阵雪',     icon: '❄️', nightIcon: '❄️' },
+            86: { text: '大阵雪',     icon: '❄️', nightIcon: '❄️' },
+            95: { text: '雷暴',       icon: '⛈️', nightIcon: '⛈️' },
+            96: { text: '雷暴加冰雹', icon: '⛈️', nightIcon: '⛈️' },
+            99: { text: '强雷暴加冰雹',icon: '⛈️', nightIcon: '⛈️' },
+        };
+
+        function getWeatherInfo(code, isNight = false) {
+            const info = WMO_CODES[code] || { text: '未知', icon: '❓', nightIcon: '❓' };
+            return {
+                text: info.text,
+                icon: isNight && info.nightIcon ? info.nightIcon : info.icon,
+            };
+        }
+
+        // 判断是否夜间（日落之后到日出之前，简单用20:00-06:00）
+        function isNightTime() {
+            const h = new Date().getHours();
+            return h < 6 || h >= 20;
+        }
+
+        // ============================================================
+        //  星期 / 月份 中文
+        // ============================================================
+        const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+        function formatDate(dateStr) {
+            const d = new Date(dateStr + 'T12:00:00');
+            const today = new Date();
+            const tomorrow = new Date(today);
+            tomorrow.setDate(tomorrow.getDate() + 1);
+
+            const month = d.getMonth() + 1;
+            const day = d.getDate();
+
+            if (d.toDateString() === today.toDateString()) return '今天';
+            if (d.toDateString() === tomorrow.toDateString()) return '明天';
+
+            return `${month}月${day}日`;
+        }
+
+        function getDayName(dateStr) {
+            const d = new Date(dateStr + 'T12:00:00');
+            const today = new Date();
+            if (d.toDateString() === today.toDateString()) return '今天';
+            return WEEKDAYS[d.getDay()];
+        }
+
+        function formatHour(timeStr) {
+            // "2026-06-10T14:00" → "14:00"
+            const parts = timeStr.split('T');
+            if (parts.length < 2) return timeStr;
+            return parts[1].substring(0, 5);
+        }
+
+        function isCurrentHour(timeStr) {
+            const now = new Date();
+            const target = new Date(timeStr);
+            return now.getHours() === target.getHours() &&
+                   now.toDateString() === target.toDateString();
+        }
+
+        // ============================================================
+        //  状态控制
+        // ============================================================
+        const $ = id => document.getElementById(id);
+        const emptyState = $('emptyState');
+        const loading = $('loading');
+        const weatherDisplay = $('weatherDisplay');
+        const errorMsg = $('errorMsg');
+
+        function showEmpty() {
+            emptyState.style.display = 'block';
+            loading.classList.remove('active');
+            weatherDisplay.classList.remove('active');
+            errorMsg.classList.remove('active');
+        }
+
+        function showLoading() {
+            loading.classList.add('active');
+            emptyState.style.display = 'none';
+            weatherDisplay.classList.remove('active');
+            errorMsg.classList.remove('active');
+        }
+
+        function showWeather() {
+            weatherDisplay.classList.add('active');
+            loading.classList.remove('active');
+            emptyState.style.display = 'none';
+            errorMsg.classList.remove('active');
+        }
+
+        function showError(msg) {
+            errorMsg.textContent = msg;
+            errorMsg.classList.add('active');
+            loading.classList.remove('active');
+            weatherDisplay.classList.remove('active');
+            emptyState.style.display = 'none';
+        }
+
+        // ============================================================
+        //  API 调用
+        // ============================================================
+        const GEOCODING_BASE = 'https://geocoding-api.open-meteo.com/v1/search';
+        const REVERSE_BASE = 'https://geocoding-api.open-meteo.com/v1/reverse';
+        const WEATHER_BASE = 'https://api.open-meteo.com/v1/forecast';
+
+        let abortController = null;
+
+        async function searchCities(query) {
+            if (!query || query.trim().length < 1) return [];
+            const url = `${GEOCODING_BASE}?name=${encodeURIComponent(query.trim())}&count=8&language=zh&format=json`;
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                return data.results || [];
+            } catch {
+                return [];
+            }
+        }
+
+        async function fetchWeather(lat, lon) {
+            if (abortController) abortController.abort();
+            abortController = new AbortController();
+
+            const params = new URLSearchParams({
+                latitude: lat,
+                longitude: lon,
+                current: 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation',
+                hourly: 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation_probability,precipitation',
+                daily: 'temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,wind_speed_10m_max,precipitation_sum',
+                timezone: 'auto',
+                forecast_days: '7',
+            });
+
+            const url = `${WEATHER_BASE}?${params}`;
+            const res = await fetch(url, { signal: abortController.signal });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        }
+
+        // ============================================================
+        //  渲染函数
+        // ============================================================
+        function renderCurrentWeather(data, cityName) {
+            const current = data.current;
+            const daily = data.daily;
+
+            $('cityName').textContent = cityName;
+
+            const now = new Date();
+            const timeStr = now.toLocaleString('zh-CN', {
+                month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit',
+                weekday: 'short',
+            });
+            $('updateTime').textContent = `更新于 ${timeStr}`;
+
+            const night = isNightTime();
+            const wi = getWeatherInfo(current.weather_code, night);
+            $('weatherIcon').textContent = wi.icon;
+            $('conditionText').textContent = wi.text;
+
+            $('currentTemp').innerHTML = `${Math.round(current.temperature_2m)}<span class="unit">°C</span>`;
+            $('feelsLike').textContent = `${Math.round(current.apparent_temperature)}°C`;
+            $('humidity').textContent = `${current.relative_humidity_2m}%`;
+            $('windSpeed').innerHTML = `${current.wind_speed_10m} <span class="sub">km/h</span>`;
+
+            // 当日降水概率取 daily 最大值
+            const todayPrecip = daily.precipitation_probability_max?.[0];
+            $('precipProb').textContent = todayPrecip != null ? `${todayPrecip}%` : '--%';
+        }
+
+        function renderDailyForecast(data) {
+            const daily = data.daily;
+            const container = $('dailyView');
+            const today = new Date().toDateString();
+
+            container.innerHTML = daily.time.map((date, i) => {
+                const isToday = new Date(date + 'T12:00:00').toDateString() === today;
+                const wi = getWeatherInfo(daily.weather_code[i], false);
+                const dayName = getDayName(date);
+                const dateLabel = formatDate(date);
+                const high = Math.round(daily.temperature_2m_max[i]);
+                const low = Math.round(daily.temperature_2m_min[i]);
+                const precip = daily.precipitation_probability_max?.[i];
+                const precipHtml = precip != null ? `<div class="day-precip">💧 ${precip}%</div>` : '';
+
+                return `
+                    <div class="daily-card ${isToday ? 'today' : ''}">
+                        <div class="day-name">${dayName}</div>
+                        <div class="day-date">${dateLabel}</div>
+                        <div class="day-icon">${wi.icon}</div>
+                        <div class="day-temps">
+                            <span class="day-high">${high}°</span>
+                            <span class="day-low">${low}°</span>
+                        </div>
+                        ${precipHtml}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderHourlyForecast(data) {
+            const hourly = data.hourly;
+            const container = $('hourlyView');
+
+            // 找到今天的所有小时（只显示当天 0:00 ~ 23:00）
+            const todayStr = new Date().toISOString().split('T')[0];
+            const todayHours = [];
+            for (let i = 0; i < hourly.time.length; i++) {
+                if (hourly.time[i].startsWith(todayStr)) {
+                    todayHours.push(i);
+                }
+            }
+
+            container.innerHTML = todayHours.map(i => {
+                const isNow = isCurrentHour(hourly.time[i]);
+                const night = /T(1[89]|2[0-3]|[0-6])/.test(hourly.time[i]);
+                const wi = getWeatherInfo(hourly.weather_code[i], night);
+                const time = formatHour(hourly.time[i]);
+                const temp = Math.round(hourly.temperature_2m[i]);
+                const precip = hourly.precipitation_probability?.[i];
+
+                return `
+                    <div class="hourly-card ${isNow ? 'now' : ''}">
+                        <div class="hour-time">${time}</div>
+                        <div class="hour-icon">${wi.icon}</div>
+                        <div class="hour-temp">${temp}°</div>
+                        ${precip != null ? `<div class="hour-precip">💧${precip}%</div>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            // 滚动到当前小时
+            const nowCard = container.querySelector('.hourly-card.now');
+            if (nowCard) {
+                nowCard.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            }
+        }
+
+        // ============================================================
+        //  主查询流程
+        // ============================================================
+        async function queryWeather(lat, lon, cityDisplayName) {
+            showLoading();
+            try {
+                const data = await fetchWeather(lat, lon);
+                renderCurrentWeather(data, cityDisplayName);
+                renderDailyForecast(data);
+                renderHourlyForecast(data);
+                showWeather();
+                // 保存到状态
+                window._lastData = data;
+            } catch (err) {
+                if (err.name === 'AbortError') return;
+                console.error(err);
+                showError('获取天气数据失败，请检查网络连接后重试。');
+            }
+        }
+
+        async function handleCitySearch(cityName) {
+            const trimmed = cityName.trim();
+            if (!trimmed) {
+                showError('请输入城市名称');
+                return;
+            }
+
+            showLoading();
+            const results = await searchCities(trimmed);
+            if (!results || results.length === 0) {
+                showError(`未找到城市「${trimmed}」，请尝试其他名称（支持中英文）。`);
+                return;
+            }
+
+            const city = results[0];
+            const displayName = city.admin1
+                ? `${city.name}, ${city.admin1}, ${city.country}`
+                : `${city.name}, ${city.country}`;
+
+            await queryWeather(city.latitude, city.longitude, displayName);
+        }
+
+        // ============================================================
+        //  地理定位
+        // ============================================================
+        async function handleGeolocation() {
+            if (!navigator.geolocation) {
+                showError('您的浏览器不支持地理定位功能。');
+                return;
+            }
+
+            showLoading();
+            try {
+                const pos = await new Promise((resolve, reject) => {
+                    navigator.geolocation.getCurrentPosition(resolve, reject, {
+                        timeout: 10000,
+                        enableHighAccuracy: false,
+                    });
+                });
+
+                const { latitude, longitude } = pos.coords;
+                // 反向地理编码获取城市名
+                const url = `${REVERSE_BASE}?latitude=${latitude}&longitude=${longitude}&language=zh&format=json`;
+                const res = await fetch(url);
+                const data = await res.json();
+                const city = data.results?.[0];
+                const displayName = city
+                    ? `${city.name}, ${city.admin1 || ''}, ${city.country}`
+                    : `${latitude.toFixed(2)}°N, ${longitude.toFixed(2)}°E`;
+
+                await queryWeather(latitude, longitude, displayName);
+            } catch (err) {
+                if (err.code === 1) {
+                    showError('位置权限被拒绝，请在浏览器设置中允许访问位置信息。');
+                } else if (err.code === 2) {
+                    showError('无法获取位置信息，请检查定位是否开启。');
+                } else {
+                    showError('获取位置失败，请手动输入城市名。');
+                }
+            }
+        }
+
+        // ============================================================
+        //  城市搜索建议（防抖）
+        // ============================================================
+        const cityInput = $('cityInput');
+        const suggestionsEl = $('suggestions');
+        let suggestTimer = null;
+        let selectedIndex = -1;
+
+        cityInput.addEventListener('input', () => {
+            clearTimeout(suggestTimer);
+            const val = cityInput.value.trim();
+            if (val.length < 1) {
+                suggestionsEl.classList.remove('active');
+                suggestionsEl.innerHTML = '';
+                return;
+            }
+
+            suggestTimer = setTimeout(async () => {
+                const cities = await searchCities(val);
+                if (!cities || cities.length === 0) {
+                    suggestionsEl.classList.remove('active');
+                    suggestionsEl.innerHTML = '';
+                    return;
+                }
+                suggestionsEl.innerHTML = cities.map((c, idx) => {
+                    const region = c.admin1 ? `${c.admin1}, ` : '';
+                    return `
+                        <div class="suggestion-item" data-index="${idx}" data-lat="${c.latitude}" data-lon="${c.longitude}" data-name="${c.name}, ${region}${c.country}">
+                            <span class="city-name">${c.name}</span>
+                            <span class="city-country">${region}${c.country}</span>
+                        </div>
+                    `;
+                }).join('');
+                suggestionsEl.classList.add('active');
+                selectedIndex = -1;
+            }, 300);
+        });
+
+        // 建议点击
+        suggestionsEl.addEventListener('click', (e) => {
+            const item = e.target.closest('.suggestion-item');
+            if (!item) return;
+            const lat = parseFloat(item.dataset.lat);
+            const lon = parseFloat(item.dataset.lon);
+            const name = item.dataset.name;
+            cityInput.value = item.querySelector('.city-name').textContent;
+            suggestionsEl.classList.remove('active');
+            suggestionsEl.innerHTML = '';
+            queryWeather(lat, lon, name);
+        });
+
+        // 点击外部关闭建议
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.search-input-group')) {
+                suggestionsEl.classList.remove('active');
+            }
+        });
+
+        // 键盘导航建议
+        cityInput.addEventListener('keydown', (e) => {
+            const items = suggestionsEl.querySelectorAll('.suggestion-item');
+            if (!suggestionsEl.classList.contains('active') || items.length === 0) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleCitySearch(cityInput.value);
+                }
+                return;
+            }
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                selectedIndex = Math.min(selectedIndex + 1, items.length - 1);
+                items.forEach((el, i) => el.style.background = i === selectedIndex ? 'rgba(255,210,0,0.15)' : '');
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                selectedIndex = Math.max(selectedIndex - 1, -1);
+                items.forEach((el, i) => el.style.background = i === selectedIndex ? 'rgba(255,210,0,0.15)' : '');
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (selectedIndex >= 0 && items[selectedIndex]) {
+                    items[selectedIndex].click();
+                } else {
+                    handleCitySearch(cityInput.value);
+                }
+            } else if (e.key === 'Escape') {
+                suggestionsEl.classList.remove('active');
+            }
+        });
+
+        // ============================================================
+        //  事件绑定
+        // ============================================================
+        $('searchBtn').addEventListener('click', () => {
+            handleCitySearch(cityInput.value);
+        });
+
+        cityInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !suggestionsEl.classList.contains('active')) {
+                e.preventDefault();
+                handleCitySearch(cityInput.value);
+            }
+        });
+
+        $('locationBtn').addEventListener('click', handleGeolocation);
+
+        // 视图切换
+        document.querySelectorAll('.view-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.view-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+
+                const view = tab.dataset.view;
+                $('dailyView').style.display = view === 'daily' ? 'flex' : 'none';
+                $('hourlyView').style.display = view === 'hourly' ? 'flex' : 'none';
+
+                // 切换到24小时时滚动到当前时间
+                if (view === 'hourly') {
+                    const nowCard = $('hourlyView').querySelector('.hourly-card.now');
+                    if (nowCard) {
+                        nowCard.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                    }
+                }
+            });
+        });
+
+        // ============================================================
+        //  初始状态：显示空状态
+        // ============================================================
+        showEmpty();
+    </script>
+</body>
+</html>

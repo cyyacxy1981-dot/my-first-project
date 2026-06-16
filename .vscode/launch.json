@@ -1,0 +1,23 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+        "type": "java",
+        "name": "TimeServer",
+        "request": "launch",
+        "mainClass": "TimeServer",
+        "projectName": "HTML_72d921a4"
+    },
+    {
+        "name": "Debug time-server.js",
+        "type": "node",
+        "request": "launch",
+        "program": "${workspaceFolder}/time-server.js",
+        "skipFiles": [
+            "<node_internals>/**"
+        ],
+        "console": "integratedTerminal",
+        "internalConsoleOptions": "neverOpen"
+    }
+]
+}
